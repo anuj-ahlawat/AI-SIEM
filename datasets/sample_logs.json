@@ -1,0 +1,62 @@
+[
+  {
+    "timestamp": "2024-03-19 11:00:00",
+    "source_ip": "192.168.1.105",
+    "destination_ip": "10.0.0.1",
+    "username": "alice",
+    "event_type": "login",
+    "port": 22,
+    "status": "success",
+    "request": "ssh_login",
+    "response_code": 200,
+    "user_agent": "OpenSSH_7.4"
+  },
+  {
+    "timestamp": "2024-03-19 11:05:30",
+    "source_ip": "203.0.113.150",
+    "destination_ip": "10.0.0.2",
+    "username": "unknown",
+    "event_type": "web_request",
+    "port": 443,
+    "status": "success",
+    "request": "GET /api/users?id=1 UNION SELECT password FROM admin",
+    "response_code": 200,
+    "user_agent": "sqlmap/1.5"
+  },
+  {
+    "timestamp": "2024-03-19 11:10:15",
+    "source_ip": "192.168.1.50",
+    "destination_ip": "10.0.0.3",
+    "username": "bob",
+    "event_type": "file_access",
+    "port": 445,
+    "status": "success",
+    "request": "access /confidential/secrets.txt",
+    "response_code": 200,
+    "user_agent": "SMB"
+  },
+  {
+    "timestamp": "2024-03-19 11:15:45",
+    "source_ip": "10.0.0.200",
+    "destination_ip": "10.0.0.1",
+    "username": "system",
+    "event_type": "port_scan",
+    "port": 8080,
+    "status": "failed",
+    "request": "TCP SCAN",
+    "response_code": 0,
+    "user_agent": "nmap"
+  },
+  {
+    "timestamp": "2024-03-19 11:20:30",
+    "source_ip": "203.0.113.200",
+    "destination_ip": "10.0.0.5",
+    "username": "attacker",
+    "event_type": "web_request",
+    "port": 80,
+    "status": "success",
+    "request": "GET /upload.php?file=../../etc/passwd",
+    "response_code": 200,
+    "user_agent": "curl/7.68"
+  }
+]

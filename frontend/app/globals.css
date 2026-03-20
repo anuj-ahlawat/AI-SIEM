@@ -1,0 +1,193 @@
+@import "tailwindcss";
+
+:root {
+  --background: #0a0f1a;
+  --foreground: #e2e8f0;
+  --card-bg: rgba(15, 23, 42, 0.8);
+  --card-border: rgba(51, 65, 85, 0.5);
+  --accent-red: #ef4444;
+  --accent-cyan: #06b6d4;
+  --accent-emerald: #10b981;
+  --accent-amber: #f59e0b;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #334155 #0f172a;
+}
+
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+*::-webkit-scrollbar-track {
+  background: #0f172a;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: #334155;
+  border-radius: 3px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: #475569;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans, 'Inter', system-ui, sans-serif);
+}
+
+/* Animations */
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes glow {
+  0%, 100% { box-shadow: 0 0 5px rgba(239, 68, 68, 0.3); }
+  50% { box-shadow: 0 0 20px rgba(239, 68, 68, 0.15); }
+}
+
+@keyframes pulse-ring {
+  0% { transform: scale(0.9); opacity: 1; }
+  100% { transform: scale(1.5); opacity: 0; }
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.5s ease-out forwards;
+}
+
+.animate-slide-up {
+  animation: slideUp 0.6s ease-out forwards;
+}
+
+.animate-glow {
+  animation: glow 3s ease-in-out infinite;
+}
+
+/* Glass Card */
+.glass-card {
+  background: rgba(15, 23, 42, 0.6);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(51, 65, 85, 0.4);
+  border-radius: 12px;
+}
+
+.glass-card:hover {
+  border-color: rgba(100, 116, 139, 0.4);
+}
+
+/* Stat Card glow variants */
+.stat-card-red {
+  border-left: 3px solid #ef4444;
+  box-shadow: inset 3px 0 12px -4px rgba(239, 68, 68, 0.15);
+}
+
+.stat-card-cyan {
+  border-left: 3px solid #06b6d4;
+  box-shadow: inset 3px 0 12px -4px rgba(6, 182, 212, 0.15);
+}
+
+.stat-card-emerald {
+  border-left: 3px solid #10b981;
+  box-shadow: inset 3px 0 12px -4px rgba(16, 185, 129, 0.15);
+}
+
+.stat-card-amber {
+  border-left: 3px solid #f59e0b;
+  box-shadow: inset 3px 0 12px -4px rgba(245, 158, 11, 0.15);
+}
+
+/* Severity badge styles */
+.severity-critical {
+  background: rgba(239, 68, 68, 0.15);
+  color: #fca5a5;
+  border: 1px solid rgba(239, 68, 68, 0.3);
+}
+
+.severity-high {
+  background: rgba(249, 115, 22, 0.15);
+  color: #fdba74;
+  border: 1px solid rgba(249, 115, 22, 0.3);
+}
+
+.severity-medium {
+  background: rgba(245, 158, 11, 0.15);
+  color: #fcd34d;
+  border: 1px solid rgba(245, 158, 11, 0.3);
+}
+
+.severity-low {
+  background: rgba(34, 197, 94, 0.15);
+  color: #86efac;
+  border: 1px solid rgba(34, 197, 94, 0.3);
+}
+
+/* Tables */
+.siem-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.siem-table thead th {
+  background: rgba(15, 23, 42, 0.9);
+  color: #94a3b8;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid rgba(51, 65, 85, 0.5);
+  text-align: left;
+}
+
+.siem-table tbody tr {
+  border-bottom: 1px solid rgba(51, 65, 85, 0.3);
+  transition: background-color 0.15s;
+}
+
+.siem-table tbody tr:hover {
+  background: rgba(30, 41, 59, 0.5);
+}
+
+.siem-table tbody td {
+  padding: 0.75rem 1rem;
+  font-size: 0.875rem;
+  color: #cbd5e1;
+}
+
+/* Recharts overrides */
+.recharts-cartesian-grid line {
+  stroke: #1e293b !important;
+}
+.recharts-text {
+  fill: #94a3b8 !important;
+  font-size: 12px !important;
+}
+.recharts-tooltip-wrapper .recharts-default-tooltip {
+  background: #0f172a !important;
+  border: 1px solid #334155 !important;
+  border-radius: 8px !important;
+}
+.recharts-tooltip-item {
+  color: #e2e8f0 !important;
+}
+.recharts-tooltip-label {
+  color: #94a3b8 !important;
+}

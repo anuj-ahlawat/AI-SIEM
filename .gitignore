@@ -1,0 +1,15 @@
+node_modules/
+.env
+.env.*
+venv/
+ml_env/
+__pycache__/
+*.log
+.next/
+dist/
+build/
+*.csv
+*.pkl
+*.h5
+.DS_Store
+datasets/cicids2017/

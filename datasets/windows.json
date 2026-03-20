@@ -1,0 +1,157 @@
+[
+  {
+    "log_name": "Security",
+    "event_id": 4624,
+    "level": "Information",
+    "timestamp": "2024-06-10T09:00:12Z",
+    "computer": "WIN-SERVER01",
+    "event_type": "login_success",
+    "user": "alice",
+    "domain": "CORP",
+    "logon_type": 2,
+    "source_ip": "192.168.10.5",
+    "source_port": 52344,
+    "process": "C:\\Windows\\System32\\winlogon.exe",
+    "auth_package": "Negotiate"
+  },
+  {
+    "log_name": "Security",
+    "event_id": 4625,
+    "level": "Failure Audit",
+    "timestamp": "2024-06-10T09:02:45Z",
+    "computer": "WIN-SERVER01",
+    "event_type": "login_failed",
+    "user": "bob",
+    "failure_reason": "Bad password",
+    "logon_type": 3,
+    "source_ip": "192.168.10.8",
+    "process": "C:\\Windows\\System32\\lsass.exe"
+  },
+  {
+    "log_name": "Security",
+    "event_id": 4625,
+    "level": "Failure Audit",
+    "timestamp": "2024-06-10T09:02:50Z",
+    "computer": "WIN-SERVER01",
+    "event_type": "login_failed",
+    "user": "bob",
+    "failure_reason": "Bad password",
+    "source_ip": "192.168.10.8"
+  },
+  {
+    "log_name": "Security",
+    "event_id": 4624,
+    "level": "Information",
+    "timestamp": "2024-06-10T09:03:40Z",
+    "computer": "WIN-SERVER01",
+    "event_type": "login_success",
+    "user": "bob",
+    "logon_type": 3,
+    "source_ip": "192.168.10.8"
+  },
+  {
+    "log_name": "Security",
+    "event_id": 4672,
+    "level": "Information",
+    "timestamp": "2024-06-10T09:09:01Z",
+    "computer": "WIN-SERVER01",
+    "event_type": "privilege_escalation",
+    "user": "charlie",
+    "privileges": [
+      "SeDebugPrivilege",
+      "SeBackupPrivilege",
+      "SeRestorePrivilege"
+    ]
+  },
+  {
+    "log_name": "Sysmon",
+    "event_id": 1,
+    "level": "Information",
+    "timestamp": "2024-06-10T09:30:00Z",
+    "computer": "WIN-CLIENT01",
+    "event_type": "process_execution",
+    "user": "CORP\\frank",
+    "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+    "command_line": "powershell -enc aGVsbG8=",
+    "parent_image": "C:\\Windows\\System32\\cmd.exe"
+  },
+  {
+    "log_name": "Sysmon",
+    "event_id": 1,
+    "level": "Information",
+    "timestamp": "2024-06-10T09:31:20Z",
+    "computer": "WIN-CLIENT01",
+    "event_type": "process_execution",
+    "user": "CORP\\frank",
+    "image": "C:\\Windows\\System32\\net.exe",
+    "command_line": "net user hacker Pass123 /add"
+  },
+  {
+    "log_name": "Security",
+    "event_id": 4663,
+    "level": "Information",
+    "timestamp": "2024-06-10T09:15:00Z",
+    "computer": "FILE-SERVER01",
+    "event_type": "file_access",
+    "user": "david",
+    "object": "C:\\Finance\\budget.xlsx",
+    "access": "ReadData"
+  },
+  {
+    "log_name": "Security",
+    "event_id": 4663,
+    "level": "Information",
+    "timestamp": "2024-06-10T09:16:10Z",
+    "computer": "FILE-SERVER01",
+    "event_type": "file_access",
+    "user": "david",
+    "object": "C:\\Finance\\passwords.txt",
+    "access": "ReadData"
+  },
+  {
+    "log_name": "Sysmon",
+    "event_id": 3,
+    "level": "Information",
+    "timestamp": "2024-06-10T09:18:45Z",
+    "computer": "WEB-SERVER01",
+    "event_type": "network_connection",
+    "source_ip": "203.0.113.200",
+    "destination_ip": "10.0.0.30",
+    "destination_port": 80,
+    "protocol": "tcp",
+    "process": "C:\\xampp\\htdocs\\cmd.php"
+  },
+  {
+    "log_name": "Security",
+    "event_id": 4625,
+    "level": "Failure Audit",
+    "timestamp": "2024-06-10T09:10:30Z",
+    "computer": "WIN-SERVER01",
+    "event_type": "login_failed",
+    "user": "root",
+    "source_ip": "45.77.12.99",
+    "failure_reason": "Bad password"
+  },
+  {
+    "log_name": "Security",
+    "event_id": 4625,
+    "level": "Failure Audit",
+    "timestamp": "2024-06-10T09:10:35Z",
+    "computer": "WIN-SERVER01",
+    "event_type": "login_failed",
+    "user": "admin",
+    "source_ip": "45.77.12.99"
+  },
+  {
+    "log_name": "Sysmon",
+    "event_id": 3,
+    "level": "Information",
+    "timestamp": "2024-06-10T09:22:30Z",
+    "computer": "WIN-CLIENT02",
+    "event_type": "data_exfiltration",
+    "user": "SYSTEM",
+    "destination_ip": "172.16.10.10",
+    "destination_port": 443,
+    "process": "C:\\Python39\\python.exe"
+  }
+]
