@@ -123,4 +123,3 @@ class ThreatIntelligenceEngine(DetectionEngine):
     
     def get_name(self) -> str:
         return "Threat Intelligence Engine"
-
