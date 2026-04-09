@@ -15,8 +15,10 @@ class RuleBasedDetectionEngine(DetectionEngine):
         self.failed_logins: Dict[str, List[datetime]] = defaultdict(list)
         self.port_scans: Dict[str, List[int]] = defaultdict(list)
         self.login_history: Dict[str, List[Dict]] = defaultdict(list)
-        self.brute_force_threshold = 5  # Failed attempts in 5 minutes
+        self.last_brute_force_alert: Dict[str, datetime] = {}  # Per-IP cooldown tracker
+        self.brute_force_threshold = 15  # Raised from 5 — 5 was too sensitive for normal ops
         self.time_window = timedelta(minutes=5)
+        self.alert_cooldown = timedelta(minutes=10)  # Don't re-alert same IP within 10 min
     
     def detect(self, log: SecurityLog) -> Optional[SecurityAlert]:
         """Detect threats using rules"""
@@ -66,17 +68,28 @@ class RuleBasedDetectionEngine(DetectionEngine):
     
     def _is_brute_force(self, log: SecurityLog) -> bool:
         """Detect brute force attacks"""
+        # Skip 'unknown' source IPs — these are macOS/Linux system log lines
+        # with no real IP (e.g. bundle failures, daemon retries) that falsely
+        # accumulate as a single 'unknown' attacker.
+        if not log.source_ip or log.source_ip.lower() in ('unknown', '', 'localhost', '127.0.0.1'):
+            return False
+
         if log.status and log.status.lower() in ['failed', 'failure', '401', '403']:
             self.failed_logins[log.source_ip].append(log.timestamp)
-            
+
             # Remove old entries outside time window
             cutoff = log.timestamp - self.time_window
             self.failed_logins[log.source_ip] = [
                 ts for ts in self.failed_logins[log.source_ip] if ts > cutoff
             ]
-            
+
             if len(self.failed_logins[log.source_ip]) >= self.brute_force_threshold:
-                return True
+                # Enforce per-IP cooldown: don't re-fire alert if one was already
+                # raised for this IP within the cooldown window.
+                last = self.last_brute_force_alert.get(log.source_ip)
+                if last is None or (log.timestamp - last) >= self.alert_cooldown:
+                    self.last_brute_force_alert[log.source_ip] = log.timestamp
+                    return True
         return False
     
     def _is_privilege_escalation(self, log: SecurityLog) -> bool:

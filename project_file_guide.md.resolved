@@ -1,0 +1,199 @@
+# AI-Powered SIEM — File-by-File Guide
+
+## Project Overview
+
+This is a full-stack **Security Information and Event Management (SIEM)** platform powered by AI/ML. It ingests security logs, parses and enriches them, runs anomaly detection and rule-based threat analysis, generates alerts, and exposes everything via a REST API consumed by a Next.js dashboard.
+
+```
+ai-powered-siem/
+├── agents/            ← Autonomous AI agent that monitors logs in real time
+├── backend/           ← FastAPI backend (REST API + detection engine)
+├── datasets/          ← Sample/training security log data
+├── frontend/          ← Next.js 14 SOC dashboard UI
+├── ml_env/            ← Python virtual environment (not committed to git)
+├── train_ml_model.py  ← ML model training script (v2)
+├── train_model.py     ← ML model training script (v1)
+├── test_integration.py← End-to-end integration test suite
+├── docker-compose.yml ← Runs all services together via Docker
+├── setup.sh           ← One-shot environment setup script
+├── ml_training.log    ← Log output from ML training runs
+└── training_output.log← Extended log from model training
+```
+
+---
+
+## Root-Level Files
+
+| File | What it is & does |
+|---|---|
+| [train_ml_model.py](file:///Users/anujahlawat/ai-powered-siem/train_ml_model.py) | **Main ML training script.** Loads the CICIDS2017 dataset, pre-processes features, trains an Isolation Forest anomaly detection model, and saves the trained model + scaler + feature list as [.pkl](file:///Users/anujahlawat/ai-powered-siem/backend/ml_models/scaler_cicids2017.pkl) files into `backend/ml_models/`. |
+| `train_model.py` | **Earlier version** of the training script. Contains more verbose preprocessing steps. Kept as a reference or fallback. |
+| `test_integration.py` | **End-to-end integration tests.** Sends real HTTP requests to the running backend to test log ingestion, alert generation, the SOC assistant, and anomaly detection API endpoints. |
+| `docker-compose.yml` | **Orchestrates all containers.** Defines three services: `backend` (FastAPI), `frontend` (Next.js), and `redis` (for caching/queuing). Maps ports and env vars. |
+| `setup.sh` | **One-time setup script.** Creates the Python virtual environment, installs backend dependencies, installs frontend Node packages, and optionally triggers model training. |
+| `ml_training.log` | Auto-generated log file capturing stdout/stderr from ML training runs. |
+| `training_output.log` | Another auto-generated training log (more verbose / from a different training run). |
+| `.gitignore` | Lists files/folders Git should ignore (e.g., `ml_env/`, `__pycache__/`, `.env`, `.pkl` model files, `.DS_Store`). |
+| `README.md` | Documentation — explains the project, architecture, how to run each service, and API endpoints. |
+
+---
+
+## `agents/` — Autonomous Log Agent
+
+| File | What it is & does |
+|---|---|
+| `log_agent.py` | **Real-time autonomous agent.** Continuously watches for new log entries (from files or a simulated stream), formats them, and POSTs them to the backend API. Acts as the bridge between raw log sources and the SIEM backend. Currently running as a live process. |
+
+---
+
+## `backend/` — FastAPI Backend
+
+### Top-Level Backend Files
+
+| File | What it is & does |
+|---|---|
+| `main.py` | **Entry point for the backend.** Creates the FastAPI app, registers all API routers, configures CORS (so the frontend can call it), and sets up startup events. Currently running as a live process on a port (default: 8000). |
+| `requirements.txt` | Lists all Python dependencies: FastAPI, Uvicorn, scikit-learn, pandas, SQLAlchemy, httpx, etc. Install with `pip install -r requirements.txt`. |
+| `Dockerfile` | Builds the backend Docker image. Installs Python deps and starts Uvicorn in production mode. |
+| `.env` | **Secret config** (not committed). Holds API keys (e.g., Gemini AI key), database URLs, and other environment variables. |
+| `.env.example` | Template for `.env` — shows which variables are required without revealing real values. |
+
+### `backend/app/` — Application Package
+
+| File | What it is & does |
+|---|---|
+| `__init__.py` | Marks `app` as a Python package; may contain shared app-level initialization. |
+| `alerts.py` | **Alert management logic.** Functions to create, store, retrieve, and update security alerts. Acts as the alert data layer used by the API routes. |
+| `logs.py` | **Log management logic.** Handles storing ingested log entries and querying them. Used by routes to persist parsed logs. |
+| `soc_assistant.py` | **AI SOC Assistant.** Integrates with Google Gemini (or similar LLM) to answer natural-language questions about alerts and threats. Takes context (alert data, log snippets) and returns AI-generated analysis/recommendations. |
+
+### `backend/app/api/` — REST API Layer
+
+| File | What it is & does |
+|---|---|
+| `__init__.py` | Registers the API router so `main.py` can include it. |
+| `routes.py` | **All API endpoints.** Defines routes like `POST /api/logs/ingest`, `GET /api/alerts`, `POST /api/soc/ask`, `GET /api/stats`, etc. Calls into the detection engine and data layer to serve responses. |
+
+### `backend/app/detection/` — Threat Detection Engine
+
+This is the **core intelligence** of the SIEM.
+
+| File | What it is & does |
+|---|---|
+| `__init__.py` | Exports the detection pipeline; wires together all sub-engines into a single callable. |
+| `core.py` | **Orchestrator.** Takes a parsed log event and runs it through the full detection pipeline: parse → enrich → signature check → rule check → anomaly check → alert. |
+| `log_parser.py` | **Log Parser.** Accepts raw log strings or dicts and normalizes them into a standard internal format (timestamp, source IP, destination IP, protocol, action, etc). |
+| `rule_engine.py` | **Rule-Based Detection.** Applies a set of hand-crafted if/else rules (e.g., "more than 100 failed logins in 60 seconds = brute force"). Generates alerts with severity levels. |
+| `signature_engine.py` | **Signature-Based Detection.** Matches log fields against a library of known attack signatures (similar to how traditional antivirus/IDS works). Flags known bad patterns. |
+| `anomaly_detection.py` | **ML Anomaly Detection.** Loads the trained Isolation Forest model from `backend/ml_models/` and scores each log event. Events with anomaly scores below a threshold are flagged as suspicious. |
+| `alert_engine.py` | **Alert Generator.** Takes detection results from all engines and creates structured alert objects with severity, description, MITRE ATT&CK mapping, and recommended actions. |
+| `threat_intelligence.py` | **Threat Intel Enrichment.** Looks up IPs, domains, and hashes against threat intelligence feeds or a local blocklist to add context (e.g., "this IP is a known C2 server"). |
+
+### `backend/app/models/` — Data Models
+
+| File | What it is & does |
+|---|---|
+| `__init__.py` | Package marker. |
+| `schemas.py` | **Pydantic schemas.** Defines request/response data shapes used by the API (e.g., `LogIngestionRequest`, `AlertResponse`, `SocQueryRequest`). Ensures input validation and clean API contracts. |
+
+### `backend/app/database/` — Database Layer
+
+| File | What it is & does |
+|---|---|
+| `__init__.py` | Package marker. |
+| `models.py` | **SQLAlchemy ORM models.** Defines the database tables: `LogEntry`, `Alert`, etc. Maps Python classes to database rows. |
+
+### `backend/ml_models/` — Trained Model Files
+
+| File | What it is & does |
+|---|---|
+| `isolation_forest_cicids2017.pkl` | **The trained ML model.** A serialized scikit-learn Isolation Forest, trained on the CICIDS2017 network intrusion dataset. Loaded at runtime by `anomaly_detection.py`. |
+| `scaler_cicids2017.pkl` | **The feature scaler.** A StandardScaler also fit during training and used to normalize incoming log features before scoring. |
+| `features_cicids2017.pkl` | **Feature list.** The exact list of feature column names the model expects. Ensures alignment between training and inference. |
+
+---
+
+## `frontend/` — Next.js 14 SOC Dashboard
+
+### Top-Level Frontend Files
+
+| File | What it is & does |
+|---|---|
+| `package.json` | Node.js project manifest — lists dependencies (Next.js, React, Recharts, etc.) and scripts (`dev`, `build`, `start`). |
+| `next.config.ts` | Next.js configuration — may define rewrites (proxying `/api` to the backend), image domains, etc. |
+| `tsconfig.json` | TypeScript configuration — path aliases, compiler options. |
+| `eslint.config.mjs` | ESLint rules for code quality. |
+| `postcss.config.mjs` | PostCSS config used with CSS processing. |
+| `Dockerfile` | Builds the frontend Docker image. Runs `npm run build` and serves with `next start`. |
+| `.env.local.example` | Template for frontend env vars (e.g., `NEXT_PUBLIC_API_URL=http://localhost:8000`). |
+
+### `frontend/app/` — Next.js App Router Pages
+
+| File | What it is & does |
+|---|---|
+| `layout.tsx` | **Root layout.** Wraps all pages with the shared `<Navbar>` and global styles. Every page inherits this. |
+| `globals.css` | **Global CSS.** Defines CSS custom properties (dark-mode color palette, fonts, animations), base resets, and shared utility classes. |
+| `page.tsx` | **Home page (`/`).** The landing/overview page of the dashboard. May show a quick summary and redirect to the full dashboard. |
+| `alerts/page.tsx` | **Alerts page (`/alerts`).** Lists all security alerts with filtering, severity badges, and detail views. Uses `AlertsPanel` and `AlertCard` components. |
+| `dashboard/` | **Dashboard page (`/dashboard`).** Shows the main SOC ops view — charts, stats, recent alerts, and the AI assistant chat box. |
+| `logs/` | **Logs page (`/logs`).** Displays raw ingested log events with search/filter. |
+| `upload/page.tsx` | **Upload page (`/upload`).** Lets analysts upload log files (JSON/CSV) directly from the browser to be ingested by the backend. Uses `LogUploader` component. |
+
+### `frontend/src/components/` — Reusable UI Components
+
+| File | What it is & does |
+|---|---|
+| `Navbar.tsx` | **Navigation bar.** Top navigation with links to Dashboard, Alerts, Logs, Upload. Has the SIEM branding and active-link highlighting. |
+| `Dashboard.tsx` | **Dashboard component.** The main dashboard view — assembles charts, stats cards, recent alert list, and the SOC AI chat interface. |
+| `AlertsPanel.tsx` | **Alerts list panel.** Fetches and renders a live list of alerts from the backend with severity coloring, timestamps, and expand/collapse. |
+| `AlertCard.tsx` | **Single alert card.** Renders one alert's details: title, severity badge, description, source IP, timestamp, and recommended action. |
+| `Charts.tsx` | **Charts component.** Uses Recharts to render visualizations: alert severity distribution pie chart, alerts-over-time line chart, protocol breakdown bar chart. |
+| `LogUploader.tsx` | **File upload component.** Drag-and-drop or click-to-upload interface that sends log files to `POST /api/logs/ingest` on the backend. Shows upload progress and result feedback. |
+
+### `frontend/src/lib/` — Shared Utilities
+
+| File | What it is & does |
+|---|---|
+| `api-client.ts` | **API client.** Typed fetch wrapper for all backend API calls (`getAlerts()`, `ingestLogs()`, `askSoc()`, etc.). Centralizes the base URL and error handling. |
+| `types.ts` | **TypeScript type definitions.** Shared interfaces: `Alert`, `LogEntry`, `SocResponse`, `DashboardStats`. Used across all components for type safety. |
+
+---
+
+## `datasets/` — Log Data
+
+| File | What it is & does |
+|---|---|
+| `sample_logs.json` | Small JSON sample of security log events used for quick testing. |
+| `sample_security_logs.csv` | CSV log sample with multiple attack types — used for backend testing and demo. |
+| `siem_attack_test_logs.csv` | Targeted attack-simulation logs (brute force, port scan, etc.) for testing detection rules. |
+| `siem_agent_realtime_test.log` | Sample real-time log stream output from `log_agent.py` during testing. |
+| `windows.json` | Sample Windows Event Log data (structured JSON) for testing the log parser with Windows-format events. |
+| `xyz.csv` | Ad-hoc CSV log file, likely used during development/debugging. |
+| `cicids2017/` | Directory containing the CICIDS2017 dataset subset used to train the Isolation Forest ML model. Standard benchmark dataset for network intrusion detection. |
+
+---
+
+## Architecture Summary
+
+```
+[Log Sources / log_agent.py]
+         │  POST /api/logs/ingest
+         ▼
+[FastAPI Backend — main.py]
+    ├── log_parser.py       → Normalizes raw logs
+    ├── rule_engine.py      → Checks hand-crafted rules
+    ├── signature_engine.py → Matches known attack signatures
+    ├── anomaly_detection.py→ ML-based anomaly scoring (Isolation Forest)
+    ├── threat_intelligence.py → Enriches with threat intel
+    └── alert_engine.py     → Creates structured alerts
+         │
+         ├── alerts.py / logs.py → Stored in database (SQLAlchemy)
+         └── soc_assistant.py   → AI-powered Q&A via Gemini LLM
+                  │
+                  ▼
+[Next.js Frontend Dashboard]
+    ├── /dashboard  → Charts, stats, AI chat
+    ├── /alerts     → Alert list + details
+    ├── /logs       → Raw log viewer
+    └── /upload     → File ingestion UI
+```
