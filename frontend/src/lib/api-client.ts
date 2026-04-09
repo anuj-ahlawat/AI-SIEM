@@ -91,6 +91,17 @@ class SIEMClient {
   async healthCheck() {
     return this.api.get('/health');
   }
+
+  // AI SOC explanation for an alert
+  async explainAlert(alert: {
+    attack_type: string;
+    severity_level: string;
+    source_ip: string;
+    description: string;
+    recommended_action: string;
+  }) {
+    return this.api.post('/soc-assistant/explain-alert', alert);
+  }
 }
 
 export const siemClient = new SIEMClient();

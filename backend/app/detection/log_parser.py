@@ -30,7 +30,7 @@ class LogParser:
     
     @staticmethod
     def parse_json(content: str) -> List[SecurityLog]:
-        """Parse JSON formatted logs (supports JSON array and NDJSON)"""
+        """Parse JSON formatted logs"""
         logs = []
         try:
             data = json.loads(content)
@@ -45,19 +45,6 @@ class LogParser:
                 log = LogParser._dict_to_log(item)
                 if log:
                     logs.append(log)
-        except json.JSONDecodeError:
-            # Try newline-delimited JSON (NDJSON)
-            for line in content.strip().split('\n'):
-                line = line.strip()
-                if not line:
-                    continue
-                try:
-                    item = json.loads(line)
-                    log = LogParser._dict_to_log(item)
-                    if log:
-                        logs.append(log)
-                except json.JSONDecodeError:
-                    continue
         except Exception as e:
             print(f"Error parsing JSON: {e}")
         
@@ -144,12 +131,23 @@ class LogParser:
         """Parse timestamp from various formats"""
         if not ts_str:
             return None
-        
+
+        ts_str = str(ts_str).strip()
+
+        # Handle ISO-8601 timestamps first (agent payloads, timezone-aware values, microseconds)
+        try:
+            normalized = ts_str.replace("Z", "+00:00")
+            return datetime.fromisoformat(normalized)
+        except ValueError:
+            pass
+
         # Try common formats
         formats = [
             '%Y-%m-%d %H:%M:%S',
             '%Y-%m-%dT%H:%M:%S',
             '%Y-%m-%dT%H:%M:%SZ',
+            '%Y-%m-%dT%H:%M:%S.%f',
+            '%Y-%m-%d %H:%M:%S.%f',
             '%d/%b/%Y:%H:%M:%S %z',
             '%d-%m-%Y %H:%M:%S',
             '%Y/%m/%d %H:%M:%S',

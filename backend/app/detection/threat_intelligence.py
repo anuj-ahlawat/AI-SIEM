@@ -3,7 +3,7 @@ Threat Intelligence Check Engine
 Checks logs against known malicious sources
 """
 from datetime import datetime
-from typing import Optional, Set, Dict
+from typing import Optional, Set
 from .core import DetectionEngine, SecurityLog, SecurityAlert, AttackType, SeverityLevel
 
 
@@ -37,6 +37,18 @@ class ThreatIntelligenceEngine(DetectionEngine):
                 reason=f"Destination {log.destination_ip} is known malicious",
                 recommendation="Block destination and review outbound connections"
             )
+
+        # Check request URI/domain indicators
+        if log.request:
+            request_lower = log.request.lower()
+            if any(domain in request_lower for domain in self.malicious_domains):
+                return self._create_alert(
+                    attack_type=AttackType.SUSPICIOUS_TRAFFIC,
+                    source_ip=log.source_ip,
+                    severity=SeverityLevel.HIGH,
+                    reason="Request references a known malicious domain indicator",
+                    recommendation="Block IOC domain and inspect host/browser telemetry"
+                )
         
         # Check user agent
         if log.user_agent and self._check_suspicious_user_agent(log.user_agent):

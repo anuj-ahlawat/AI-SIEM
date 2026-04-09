@@ -7,7 +7,7 @@ import os
 import time
 import requests
 import json
-from datetime import datetime
+from datetime import datetime, UTC
 from pathlib import Path
 from typing import List, Dict
 import logging
@@ -33,14 +33,28 @@ class LogAgent:
         self.backend_url = backend_url
         self.poll_interval = poll_interval
         self.batch_size = batch_size
-        self.log_paths = log_paths or [
+        self.request_timeout = int(os.getenv("AGENT_REQUEST_TIMEOUT", "30"))
+        # Default false so dashboard gets immediate data from existing logs.
+        self.start_at_end = os.getenv("AGENT_START_AT_END", "false").lower() == "true"
+        self.log_paths = log_paths or self._load_default_log_paths()
+        self.file_offsets = {}
+        self.session = requests.Session()
+
+    def _load_default_log_paths(self) -> List[str]:
+        """Load log paths from env or sensible OS defaults."""
+        env_paths = os.getenv("LOG_PATHS", "").strip()
+        if env_paths:
+            return [path.strip() for path in env_paths.split(",") if path.strip()]
+
+        # Include both Linux and macOS common paths.
+        return [
             "/var/log/auth.log",
             "/var/log/syslog",
             "/var/log/apache2/access.log",
             "/var/log/nginx/access.log",
+            "/var/log/system.log",
+            "/var/log/install.log",
         ]
-        self.file_offsets = {}
-        self.session = requests.Session()
     
     def start(self):
         """Start the log monitoring agent"""
@@ -60,10 +74,12 @@ class LogAgent:
     def _collect_and_send_logs(self):
         """Collect logs from monitored files and send to backend"""
         all_logs = []
+        found_any_file = False
         
         for log_path in self.log_paths:
             if not os.path.exists(log_path):
                 continue
+            found_any_file = True
             
             try:
                 logs = self._read_new_logs(log_path)
@@ -71,8 +87,18 @@ class LogAgent:
             except Exception as e:
                 logger.error(f"Error reading {log_path}: {e}")
         
+        if not found_any_file:
+            logger.warning(
+                "No configured log files found. Set LOG_PATHS env with valid files, e.g. "
+                "LOG_PATHS=/var/log/system.log"
+            )
+        else:
+            logger.info(f"Collected {len(all_logs)} new logs in this cycle")
+
         if all_logs:
             self._send_logs_to_backend(all_logs)
+        elif found_any_file:
+            logger.info("No new lines detected yet; waiting for next poll")
     
     def _read_new_logs(self, log_path: str) -> List[Dict]:
         """Read new log entries from file"""
@@ -80,6 +106,11 @@ class LogAgent:
         
         try:
             file_size = os.path.getsize(log_path)
+            if log_path not in self.file_offsets and self.start_at_end:
+                # Avoid huge first-send payloads from historical logs.
+                self.file_offsets[log_path] = file_size
+                return []
+
             last_offset = self.file_offsets.get(log_path, 0)
             
             if last_offset > file_size:
@@ -88,13 +119,17 @@ class LogAgent:
             
             with open(log_path, 'r', encoding='utf-8', errors='ignore') as f:
                 f.seek(last_offset)
-                
-                for line in f:
+                while True:
+                    line = f.readline()
+                    if not line:
+                        break
                     line = line.strip()
                     if line:
                         log = self._parse_log_line(line, log_path)
                         if log:
                             logs.append(log)
+                            if len(logs) >= self.batch_size:
+                                break
                 
                 self.file_offsets[log_path] = f.tell()
         
@@ -109,7 +144,7 @@ class LogAgent:
         parts = line.split()
         
         parsed = {
-            'timestamp': datetime.utcnow().isoformat(),
+            'timestamp': datetime.now(UTC).isoformat(),
             'source_file': log_path,
             'raw_log': line,
         }
@@ -141,57 +176,35 @@ class LogAgent:
     def _send_logs_to_backend(self, logs: List[Dict]):
         """Send logs to SIEM backend"""
         try:
-            # Convert to CSV format for upload
-            csv_content = self._convert_to_csv(logs)
-            
-            payload = {
-                'file_content': csv_content,
-                'file_format': 'csv',
-                'file_name': 'agent_logs.csv'
-            }
-            
-            response = self.session.post(
-                f"{self.backend_url}/upload-logs",
-                json=payload,
-                timeout=10
-            )
-            
-            if response.status_code == 200:
-                result = response.json()
-                logger.info(
-                    f"Sent {len(logs)} logs, "
-                    f"generated {result.get('alerts_generated', 0)} alerts"
+            for i in range(0, len(logs), self.batch_size):
+                batch = logs[i:i + self.batch_size]
+                payload = {
+                    'logs': batch,
+                    'source': 'python-log-agent'
+                }
+
+                response = self.session.post(
+                    f"{self.backend_url}/ingest-agent",
+                    json=payload,
+                    timeout=self.request_timeout
                 )
-            else:
-                logger.error(f"Backend error: {response.status_code}")
+
+                if response.status_code == 200:
+                    result = response.json()
+                    logger.info(
+                        f"Sent {len(batch)} logs, "
+                        f"generated {result.get('alerts_generated', 0)} alerts"
+                    )
+                else:
+                    logger.error(
+                        f"Backend error: {response.status_code} for batch size {len(batch)} "
+                        f"detail={response.text[:200]}"
+                    )
         
         except requests.exceptions.RequestException as e:
             logger.error(f"Failed to send logs to backend: {e}")
         except Exception as e:
             logger.error(f"Error sending logs: {e}")
-    
-    def _convert_to_csv(self, logs: List[Dict]) -> str:
-        """Convert logs to CSV format"""
-        import csv
-        from io import StringIO
-        
-        if not logs:
-            return ""
-        
-        output = StringIO()
-        fieldnames = set()
-        
-        # Collect all fieldnames
-        for log in logs:
-            fieldnames.update(log.keys())
-        
-        fieldnames = sorted(list(fieldnames))
-        
-        writer = csv.DictWriter(output, fieldnames=fieldnames)
-        writer.writeheader()
-        writer.writerows(logs)
-        
-        return output.getvalue()
     
     @staticmethod
     def _is_ip_address(text: str) -> bool:

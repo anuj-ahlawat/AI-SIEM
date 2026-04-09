@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
-import { Navbar } from "@/components/Navbar";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -14,9 +13,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "AI-Powered SIEM | Threat Detection Platform",
-  description:
-    "Security Information and Event Management platform with ML-based threat detection, real-time monitoring, and multi-engine analysis",
+  title: "AI-Powered SIEM | Threat Detection",
+  description: "Security Information and Event Management platform with ML-based threat detection",
 };
 
 export default function RootLayout({
@@ -29,10 +27,7 @@ export default function RootLayout({
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-[#0a0f1a]">
-        <Navbar />
-        <main className="flex-1 pt-16">{children}</main>
-      </body>
+      <body className="min-h-full flex flex-col">{children}</body>
     </html>
   );
 }

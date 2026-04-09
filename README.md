@@ -1,99 +1,205 @@
-# 🛡️ AI-Powered SIEM (Security Information and Event Management)
+# AI-Powered SIEM Threat Detection Platform
 
-A comprehensive, full-stack Security Information and Event Management (SIEM) platform designed to simulate a real-world Security Operations Center (SOC) environment. This system ingests security log data, analyzes it across multiple detection engines (including machine learning anomaly detection), and visualizes the results on a premium dark-themed dashboard.
+A full-stack mini SIEM/SOC platform built with FastAPI + Next.js that ingests security logs, runs hybrid threat detection, generates alerts, and provides analyst-friendly dashboards and AI-assisted incident explanations.
 
----
+## Project Scope
 
-## ✨ Key Features
+This project simulates core capabilities from enterprise SIEM tools (Splunk/QRadar/Sentinel style) in a modular, portfolio-ready architecture:
 
-### 🔍 5-Stage Multi-Engine Threat Detection
-Every log ingested is processed through a robust pipeline of detection engines:
-1. **Rule-Based Engine**: Detects brute force attempts, port scanning, and privilege escalation using predefined behavioral constraints.
-2. **Signature-Based Engine**: Pattern matches known attack strings like SQL Injection (`' OR '1'='1`), XSS (`<script>`), Directory Traversal, and Command Injections.
-3. **Machine Learning Anomaly Engine**: Uses an Unsupervised **Isolation Forest** model (trained on the CICIDS2017 dataset) to detect zero-day or statistically unusual traffic patterns based on top predictive features.
-4. **Threat Intelligence Engine**: Cross-references IPs and user agents against known malicious actors, botnets, and proxy signatures.
-5. **Event Correlation Engine**: Connects multiple distinct events together (e.g., successful privilege escalation immediately following multiple failed logins).
+- Multi-source ingestion (manual upload + agent ingestion API)
+- Hybrid detection (rules, signatures, threat intel, event correlation, ML anomaly)
+- Alert generation with severity and response guidance
+- SOC dashboard for monitoring, alert triage, and log exploration
+- AI SOC Assistant (Groq-backed) for attack explanation and mitigation steps
 
-### 🖥️ Premium SOC Dashboard
-- **Dark Mode UI**: Glassmorphism elements tailored for security analysts.
-- **Real-Time Visualizations**: Interactive Recharts displaying Attack Type Distributions and Alert Timelines.
-- **Log Explorer & Alerts Panel**: Searchable log database and filterable security alerts with custom severity badges (Critical, High, Medium, Low).
-- **Manual Log Ingestion**: Beautifully styled drop-zone supporting **CSV**, **JSON**, and **NDJSON** formats.
+## Tech Stack
 
----
+- Frontend: Next.js, TypeScript, TailwindCSS, Recharts
+- Backend: FastAPI, Pydantic, Python
+- Data/ML: Pandas, NumPy, scikit-learn (Isolation Forest)
+- Integration-ready: PostgreSQL model scaffolding, agent ingestion endpoint
 
-## 🛠️ Technology Stack
+## Architecture
 
-| **Category** | **Technologies Used** |
-| :--- | :--- |
-| **Frontend** | Next.js (TypeScript), Tailwind CSS, Recharts, Lucide React |
-| **Backend** | FastAPI (Python), Uvicorn |
-| **Machine Learning**| Scikit-learn (Isolation Forest), Pandas, NumPy |
-| **Data Processing** | Built-in Python JSON/CSV parsers with NDJSON fallback |
-
----
-
-## 🚀 Quick Start Guide
-
-You will need two separate terminal windows to run both the backend API and the frontend dashboard.
-
-### 1. Start the Backend API
-The backend acts as the brain of the SIEM, loading the machine learning models and processing the logs via FastAPI.
-
-```bash
-cd backend
-# Use the provided virtual environment
-source ../ml_env/bin/activate
-# Start the server (runs on port 8000)
-python3 main.py
+```text
+Frontend (Upload / Dashboard / Alerts / Logs)
+        |
+        v
+FastAPI API Layer
+        |
+        v
+Log Parser (CSV/JSON/TXT or structured agent logs)
+        |
+        v
+Detection Pipeline Orchestrator
+  - Threat Intelligence Engine
+  - Signature-Based Engine
+  - Rule-Based Engine
+  - Event Correlation Engine
+  - ML Anomaly Engine
+        |
+        v
+Alert Service + Log Service
+        |
+        v
+Dashboard APIs + AI SOC Assistant API
 ```
-> **Note:** The backend API and interactive swagger docs will be available at `http://localhost:8000/docs`.
 
-### 2. Start the Frontend Dashboard
-The frontend serves the Next.js React application.
+## Detection Coverage
 
-```bash
-cd frontend
-# Install dependencies if you haven't already
-npm install
-# Start the development server (runs on port 3000)
-npm run dev
-```
-> **Note:** Access the dashboard by navigating to `http://localhost:3000` in your browser.
+### Authentication Attacks
+- Brute force
+- Unauthorized login
+- Privilege escalation
+- Correlated compromise chains
 
----
+### Web Attacks
+- SQL injection
+- Cross-site scripting (XSS)
+- Command injection
+- Directory traversal
 
-## 🧪 Testing with Sample Data
-The project includes pre-built sample data mimicking real-world traffic and cyber-attacks.
+### Network / Behavior Attacks
+- Port scanning
+- Suspicious traffic spikes
+- Lateral movement patterns
+- Data exfiltration indicators
 
-1. Navigate to **http://localhost:3000/upload** (Upload Logs page).
-2. Upload either of the provided sample datasets from the `datasets/` folder:
-   - `sample_security_logs.csv` (85+ logs featuring 10+ attack vectors)
-   - `windows.json` (13 logs mimicking native Windows Event Viewer schema)
-3. Navigate to the **Dashboard** or **Alerts** page to view the detected threats!
+### Threat Intel + ML
+- Known malicious IP/domain/user-agent indicators
+- Isolation Forest anomaly detection over extracted log features
 
----
+## API Endpoints
 
-## 📁 System Architecture
+### Ingestion & Analysis
+- `POST /api/upload-logs` (manual upload payload)
+- `POST /api/analyze-logs` (analysis alias endpoint)
+- `POST /api/ingest-agent` (structured logs from log agent)
+
+### Alert & Log Access
+- `GET /api/alerts`
+- `GET /api/alerts/critical`
+- `GET /api/recent-alerts`
+- `GET /api/logs`
+- `GET /api/search`
+
+### Dashboard & Health
+- `GET /api/dashboard/stats`
+- `GET /api/health`
+
+### AI SOC Assistant
+- `POST /api/soc-assistant/explain-alert`
+
+## Frontend Features
+
+- Unified dark SOC UI with shared navbar
+- Security overview cards (logs, alerts, critical/high counts)
+- Attack-type and timeline visualizations
+- Top attacker IP table with risk level tags
+- Alert stream with severity filters
+- AI SOC Assistant button on each alert card
+- Log explorer with search/filter workflow
+- Upload + analysis result view with detected threat cards
+
+## Project Structure
 
 ```text
 ai-powered-siem/
 ├── backend/
-│   ├── app/
-│   │   ├── api/routes.py            # FastAPI endpoints (Upload, Stats, Logs)
-│   │   └── detection/               # The 5 Detection Engines & Pipeline
-│   ├── ml_models/                   # Pickled Isolation Forest & Scalers
-│   └── main.py                      # Server Entrypoint
+│   ├── main.py
+│   ├── requirements.txt
+│   └── app/
+│       ├── api/routes.py
+│       ├── detection/
+│       │   ├── core.py
+│       │   ├── log_parser.py
+│       │   ├── rule_engine.py
+│       │   ├── signature_engine.py
+│       │   ├── anomaly_detection.py
+│       │   ├── threat_intelligence.py
+│       │   └── alert_engine.py
+│       ├── models/schemas.py
+│       ├── logs.py
+│       ├── alerts.py
+│       └── soc_assistant.py
 ├── frontend/
-│   ├── app/                         # Next.js App Router (Pages & Layouts)
-│   └── src/components/              # Reusable React UI Components
-│       ├── AlertCard.tsx
-│       ├── Charts.tsx
-│       ├── Dashboard.tsx
-│       ├── LogUploader.tsx
-│       └── Navbar.tsx
-└── datasets/                        # Attack simulation logs
+│   ├── app/
+│   │   ├── page.tsx
+│   │   ├── dashboard/page.tsx
+│   │   ├── alerts/page.tsx
+│   │   ├── logs/page.tsx
+│   │   └── upload/page.tsx
+│   └── src/
+│       ├── components/
+│       └── lib/
+├── agents/log_agent.py
+└── datasets/sample_security_logs.csv
 ```
 
----
-*Developed as a portfolio demonstration of Full-Stack Architecture, Applied Machine Learning, and Cybersecurity Engineering.*
+## Setup Instructions
+
+### 1) Backend
+
+```bash
+cd backend
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn main:app --reload
+```
+
+Backend URL: `http://localhost:8000`  
+OpenAPI docs: `http://localhost:8000/docs`
+
+### 2) Frontend
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Frontend URL: `http://localhost:3000`
+
+### 3) Environment Variables
+
+Backend `.env` (optional example):
+
+```env
+PORT=8000
+CORS_ORIGINS=http://localhost:3000,http://localhost:8000
+GROQ_API_KEY=your_key_here
+GROQ_MODEL=llama-3.1-8b-instant
+```
+
+Frontend `.env.local`:
+
+```env
+NEXT_PUBLIC_API_URL=http://localhost:8000/api
+```
+
+## Sample Run (Manual Upload)
+
+1. Open `/upload` in the frontend
+2. Upload `datasets/sample_security_logs.csv`
+3. Review generated alerts and confidence
+4. Open `/dashboard` and `/alerts` for SOC monitoring
+5. Use **AI SOC Assistant** on an alert for explanation/mitigation
+
+## Log Agent Flow
+
+The included `agents/log_agent.py` watches server logs and sends structured batches to:
+
+- `POST /api/ingest-agent`
+
+This endpoint reuses the same parser + detection pipeline as manual ingestion.
+
+## Current Status
+
+- Implemented: full ingestion-to-alert pipeline, modular detection engines, SOC dashboard/UI, AI SOC assistant integration
+- Ready next: PostgreSQL persistence, auth/RBAC, websocket live stream, external threat intel API connectors
+
+## License
+
+For academic, research, and portfolio use.
+

@@ -2,7 +2,7 @@
 Alert Service
 Manages alert storage and retrieval
 """
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import List, Optional, Dict
 from collections import defaultdict
 from .detection.core import SecurityAlert, SeverityLevel
@@ -41,8 +41,11 @@ class AlertService:
         if source_ip:
             filtered = [a for a in filtered if a.source_ip == source_ip]
         
-        # Sort by timestamp descending
-        filtered.sort(key=lambda x: x.timestamp or datetime.min, reverse=True)
+        # Sort by timestamp descending (handle mixed aware/naive datetimes safely)
+        filtered.sort(
+            key=lambda x: self._timestamp_sort_value(x.timestamp),
+            reverse=True
+        )
         
         if limit:
             return filtered[offset:offset + limit]
@@ -88,9 +91,12 @@ class AlertService:
     
     def get_recent_alerts(self, hours: int = 24, limit: int = 10) -> List[SecurityAlert]:
         """Get recent alerts"""
-        cutoff = datetime.utcnow() - timedelta(hours=hours)
-        recent = [a for a in self.alerts if a.timestamp and a.timestamp > cutoff]
-        recent.sort(key=lambda x: x.timestamp or datetime.min, reverse=True)
+        cutoff = datetime.now(timezone.utc).timestamp() - timedelta(hours=hours).total_seconds()
+        recent = [
+            a for a in self.alerts
+            if a.timestamp and self._timestamp_sort_value(a.timestamp) > cutoff
+        ]
+        recent.sort(key=lambda x: self._timestamp_sort_value(x.timestamp), reverse=True)
         return recent[:limit]
     
     def get_critical_alerts(self) -> List[SecurityAlert]:
@@ -110,10 +116,19 @@ class AlertService:
     
     def clear_old_alerts(self, days: int = 30):
         """Remove old alerts"""
-        cutoff = datetime.utcnow() - timedelta(days=days)
+        cutoff = datetime.now(timezone.utc).timestamp() - timedelta(days=days).total_seconds()
         self.alerts = [
             a for a in self.alerts
-            if a.timestamp and a.timestamp > cutoff
+            if a.timestamp and self._timestamp_sort_value(a.timestamp) > cutoff
         ]
         # Rebuild index
         self.alert_index = {a.alert_id: a for a in self.alerts}
+
+    @staticmethod
+    def _timestamp_sort_value(ts: datetime | None) -> float:
+        """Convert datetime to comparable unix timestamp."""
+        if ts is None:
+            return float("-inf")
+        if ts.tzinfo is None:
+            return ts.replace(tzinfo=timezone.utc).timestamp()
+        return ts.astimezone(timezone.utc).timestamp()

@@ -198,10 +198,10 @@ class AnomalyDetectionEngine(DetectionEngine):
     def _create_alert(self, log: SecurityLog, anomaly_score: float) -> SecurityAlert:
         """Create an anomaly alert"""
         severity = SeverityLevel.MEDIUM
-        if anomaly_score > 1.5:
-            severity = SeverityLevel.CRITICAL
-        elif anomaly_score > 1.0:
+        if anomaly_score > 1.0:
             severity = SeverityLevel.HIGH
+        elif anomaly_score > 1.5:
+            severity = SeverityLevel.CRITICAL
         
         return SecurityAlert(
             alert_id=f"ANOMALY_{log.source_ip}_{log.timestamp.timestamp()}",

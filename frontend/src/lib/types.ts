@@ -65,6 +65,13 @@ export interface AnalysisResult {
   };
 }
 
+export interface SOCExplanation {
+  summary: string;
+  likely_cause: string;
+  mitigation_steps: string[];
+  containment_priority: string;
+}
+
 export type SeverityLevel = 'Low' | 'Medium' | 'High' | 'Critical';
 export type AttackType =
   | 'Brute Force'

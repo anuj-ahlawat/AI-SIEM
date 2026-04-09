@@ -1,17 +1,15 @@
 'use client';
 
 import { Dashboard } from '@/components/Dashboard';
+import { Navbar } from '@/components/Navbar';
 
 export default function DashboardPage() {
   return (
-    <div className="min-h-screen">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="mb-6">
-          <h1 className="text-2xl font-bold text-white">Security Dashboard</h1>
-          <p className="text-sm text-slate-500 mt-1">Real-time security overview and threat monitoring</p>
-        </div>
+    <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950">
+      <Navbar />
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 pb-8">
         <Dashboard />
-      </div>
+      </main>
     </div>
   );
 }

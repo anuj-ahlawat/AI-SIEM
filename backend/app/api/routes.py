@@ -9,9 +9,13 @@ from ..detection.log_parser import LogParser
 from ..detection import DetectionPipeline
 from ..logs import LogService
 from ..alerts import AlertService
+from ..soc_assistant import SOCAssistantService
 from ..models.schemas import (
     UploadLogsRequest,
     AnalysisResult,
+    AgentIngestRequest,
+    SOCExplanationRequest,
+    SOCExplanationResponse,
     AlertSchema,
     DashboardStats,
     RecentAlert,
@@ -24,6 +28,42 @@ router = APIRouter()
 log_service = LogService()
 alert_service = AlertService()
 detection_pipeline = DetectionPipeline()
+soc_assistant = SOCAssistantService()
+
+
+def _analyze_logs(logs) -> AnalysisResult:
+    """Run shared detection pipeline for manual and agent ingestion."""
+    if not logs:
+        raise HTTPException(status_code=400, detail="No valid logs found in payload")
+
+    log_service.store_logs(logs)
+    detected_alerts = detection_pipeline.process_batch(logs)
+    for alert in detected_alerts:
+        alert_service.store_alert(alert)
+
+    alert_schemas = [
+        AlertSchema(
+            alert_id=alert.alert_id,
+            attack_type=alert.attack_type.value,
+            severity_level=alert.severity_level.value,
+            source_ip=alert.source_ip,
+            destination_ip=alert.destination_ip,
+            timestamp=alert.timestamp or datetime.utcnow(),
+            description=alert.description,
+            recommended_action=alert.recommended_action,
+            affected_username=alert.affected_username,
+            detection_engine=alert.detection_engine,
+            confidence_score=alert.confidence_score,
+        )
+        for alert in detected_alerts
+    ]
+
+    return AnalysisResult(
+        logs_processed=len(logs),
+        alerts_generated=len(detected_alerts),
+        alerts=alert_schemas,
+        statistics=detection_pipeline.get_statistics(),
+    )
 
 
 @router.post("/upload-logs", response_model=AnalysisResult)
@@ -32,63 +72,33 @@ async def upload_logs(request: UploadLogsRequest):
     Upload and analyze security logs
     Supported formats: csv, json, txt
     """
-    try:
-        # Parse logs based on format
-        if request.file_format.lower() == "csv":
-            logs = LogParser.parse_csv(request.file_content)
-        elif request.file_format.lower() == "json":
-            logs = LogParser.parse_json(request.file_content)
-        elif request.file_format.lower() == "txt":
-            logs = LogParser.parse_text(request.file_content)
-        else:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Unsupported format: {request.file_format}"
-            )
-        
-        if not logs:
-            raise HTTPException(
-                status_code=400,
-                detail="No valid logs found in file"
-            )
-        
-        # Store logs
-        log_service.store_logs(logs)
-        
-        # Run detection pipeline
-        detected_alerts = detection_pipeline.process_batch(logs)
-        
-        # Store alerts
-        for alert in detected_alerts:
-            alert_service.store_alert(alert)
-        
-        # Format response
-        alert_schemas = [
-            AlertSchema(
-                alert_id=alert.alert_id,
-                attack_type=alert.attack_type.value,
-                severity_level=alert.severity_level.value,
-                source_ip=alert.source_ip,
-                destination_ip=alert.destination_ip,
-                timestamp=alert.timestamp or datetime.utcnow(),
-                description=alert.description,
-                recommended_action=alert.recommended_action,
-                affected_username=alert.affected_username,
-                detection_engine=alert.detection_engine,
-                confidence_score=alert.confidence_score,
-            )
-            for alert in detected_alerts
-        ]
-        
-        return AnalysisResult(
-            logs_processed=len(logs),
-            alerts_generated=len(detected_alerts),
-            alerts=alert_schemas,
-            statistics=detection_pipeline.get_statistics()
+    if request.file_format.lower() == "csv":
+        logs = LogParser.parse_csv(request.file_content)
+    elif request.file_format.lower() == "json":
+        logs = LogParser.parse_json(request.file_content)
+    elif request.file_format.lower() == "txt":
+        logs = LogParser.parse_text(request.file_content)
+    else:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported format: {request.file_format}",
         )
-    
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+
+    return _analyze_logs(logs)
+
+
+@router.post("/analyze-logs", response_model=AnalysisResult)
+async def analyze_logs(request: UploadLogsRequest):
+    """Alias endpoint for analysis to mimic enterprise SIEM APIs."""
+    return await upload_logs(request)
+
+
+@router.post("/ingest-agent", response_model=AnalysisResult)
+async def ingest_agent_logs(request: AgentIngestRequest):
+    """Agent ingestion endpoint using the same detection pipeline."""
+    logs = [LogParser._dict_to_log(item) for item in request.logs]
+    valid_logs = [log for log in logs if log is not None]
+    return _analyze_logs(valid_logs)
 
 
 @router.get("/alerts", response_model=List[AlertSchema])
@@ -272,3 +282,9 @@ async def health_check():
         'logs_processed': log_service.get_logs_count(),
         'alerts_generated': alert_service.get_statistics()['total'],
     }
+
+
+@router.post("/soc-assistant/explain-alert", response_model=SOCExplanationResponse)
+async def explain_alert(request: SOCExplanationRequest):
+    """Generate AI analyst explanation and mitigation steps via Groq."""
+    return soc_assistant.explain_alert(request)

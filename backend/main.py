@@ -5,6 +5,12 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 import os
+from pathlib import Path
+from dotenv import load_dotenv
+
+# Load backend/.env before importing routes/services
+BASE_DIR = Path(__file__).resolve().parent
+load_dotenv(BASE_DIR / ".env")
 
 from app.api.routes import router
 
@@ -60,6 +66,17 @@ async def info():
             "/api/recent-alerts",
             "/api/search",
         ]
+    }
+
+
+@app.get("/api")
+async def api_root():
+    """API root endpoint"""
+    return {
+        "message": "AI-Powered SIEM API is running",
+        "info": "/api/info",
+        "health": "/api/health",
+        "docs": "/docs"
     }
 
 

@@ -53,6 +53,29 @@ class AnalysisResult(BaseModel):
     statistics: dict
 
 
+class AgentIngestRequest(BaseModel):
+    """Automatic log-agent ingestion request"""
+    logs: List[dict] = Field(..., description="Structured log entries from agent")
+    source: str = Field(default="log-agent", description="Ingestion source label")
+
+
+class SOCExplanationRequest(BaseModel):
+    """Request to explain a security alert"""
+    attack_type: str
+    severity_level: str
+    source_ip: str
+    description: str
+    recommended_action: str
+
+
+class SOCExplanationResponse(BaseModel):
+    """LLM-generated explanation for SOC analysts"""
+    summary: str
+    likely_cause: str
+    mitigation_steps: List[str]
+    containment_priority: str
+
+
 class DashboardStats(BaseModel):
     """Dashboard statistics schema"""
     total_logs: int

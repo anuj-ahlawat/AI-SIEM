@@ -2,7 +2,7 @@
 Log Service
 Manages log storage and retrieval
 """
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import List, Optional, Dict
 from .detection.core import SecurityLog
 
@@ -34,8 +34,8 @@ class LogService:
         if username:
             filtered = [l for l in filtered if l.username == username]
         
-        # Sort by timestamp descending
-        filtered.sort(key=lambda x: x.timestamp, reverse=True)
+        # Sort by timestamp descending (handle mixed aware/naive datetimes safely)
+        filtered.sort(key=lambda x: self._timestamp_sort_value(x.timestamp), reverse=True)
         
         if limit:
             return filtered[offset:offset + limit]
@@ -65,5 +65,15 @@ class LogService:
     def clear_old_logs(self, days: int = 30):
         """Remove old logs"""
         from datetime import timedelta
-        cutoff = datetime.utcnow() - timedelta(days=days)
-        self.logs = [l for l in self.logs if l.timestamp > cutoff]
+        cutoff = datetime.now(timezone.utc).timestamp() - timedelta(days=days).total_seconds()
+        self.logs = [
+            l for l in self.logs
+            if self._timestamp_sort_value(l.timestamp) > cutoff
+        ]
+
+    @staticmethod
+    def _timestamp_sort_value(ts: datetime) -> float:
+        """Convert datetime to comparable unix timestamp."""
+        if ts.tzinfo is None:
+            return ts.replace(tzinfo=timezone.utc).timestamp()
+        return ts.astimezone(timezone.utc).timestamp()

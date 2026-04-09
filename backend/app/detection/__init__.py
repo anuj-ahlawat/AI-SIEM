@@ -27,12 +27,16 @@ class DetectionPipeline:
     def detect(self, log: SecurityLog) -> List[SecurityAlert]:
         """Run log through all detection engines"""
         detected_alerts = []
+        seen = set()
         
         for engine in self.engines:
             try:
                 alert = engine.detect(log)
                 if alert:
-                    detected_alerts.append(alert)
+                    key = (alert.attack_type.value, alert.source_ip, alert.detection_engine)
+                    if key not in seen:
+                        detected_alerts.append(alert)
+                        seen.add(key)
             except Exception as e:
                 print(f"Error in {engine.get_name()}: {e}")
         
